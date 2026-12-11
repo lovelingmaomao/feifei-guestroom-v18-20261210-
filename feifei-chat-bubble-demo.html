@@ -299,6 +299,10 @@ const inputBar = document.getElementById('inputBar');
 const panelSlot = document.getElementById('panelInputSlot');
 const scene = document.getElementById('scene');
 function openChat(){
+  // tapping the chat box clears scene bubbles immediately (no bubble peeks behind the page/keyboard)
+  clearTimeout(fadeTimer);
+  stack.innerHTML = '';
+  playerZone.innerHTML = '';
   panelSlot.appendChild(inputBar);
   chatPage.classList.add('open');
   const log = document.getElementById('histLog'); log.scrollTop = log.scrollHeight;
