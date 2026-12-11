@@ -127,14 +127,15 @@ function perkFeifei(){
   f.classList.remove('perk'); void f.offsetWidth; f.classList.add('perk');
 }
 function split18(text){
+  // each bubble <= 18 chars; prefer cutting at punctuation
   const parts = []; let cur = '';
   for (const ch of text){
     cur += ch;
-    if (cur.length >= 18 && '、。！？…'.includes(ch)){ parts.push(cur); cur=''; }
+    if (cur.length >= 18){ parts.push(cur); cur=''; }
+    else if (cur.length >= 9 && '、。！？…'.includes(ch)){ parts.push(cur); cur=''; }
   }
   if (cur) parts.push(cur);
-  // merge tiny tail
-  if (parts.length>1 && parts[parts.length-1].length < 5){ parts[parts.length-2]+=parts.pop(); }
+  if (parts.length>1 && parts[parts.length-1].length < 5 && parts[parts.length-2].length + parts[parts.length-1].length <= 18){ parts[parts.length-2]+=parts.pop(); }
   return parts;
 }
 const MOODS = [
