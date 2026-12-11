@@ -90,7 +90,14 @@
 const stack = document.getElementById('stack');
 const playerZone = document.getElementById('playerZone');
 const input = document.getElementById('textInput');
-const MAX_VISIBLE = 4, LIFE_MS = 9000;
+const MAX_VISIBLE = 3; // character speech: max 3 lines, rolling
+let fadeTimer = null;
+function scheduleFadeAll(){
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(()=>{
+    [...stack.children].forEach(b=>{ b.classList.add('fading'); setTimeout(()=>b.remove(), 650); });
+  }, 3500);
+}
 
 function pawSVG(){
   return '<svg class="paw" viewBox="0 0 24 24"><g fill="#e8a2b8"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><circle cx="5" cy="10" r="2.2"/><circle cx="9.3" cy="6.8" r="2.3"/><circle cx="14.7" cy="6.8" r="2.3"/><circle cx="19" cy="10" r="2.2"/></g></svg>';
@@ -106,9 +113,13 @@ function addBubble(text, who){
     setTimeout(()=>{ b.classList.add('rising'); setTimeout(()=>b.remove(), 1150); }, 2600);
     return b;
   }
+  clearTimeout(fadeTimer);
   stack.appendChild(b);
-  while (stack.children.length > MAX_VISIBLE) stack.removeChild(stack.firstChild);
-  setTimeout(()=>{ b.classList.add('fading'); setTimeout(()=>b.remove(), 650); }, LIFE_MS);
+  while (stack.children.length > MAX_VISIBLE){
+    const top = stack.firstChild;
+    top.classList.add('fading'); setTimeout(()=>top.remove(), 300);
+    break;
+  }
   return b;
 }
 function perkFeifei(){
@@ -152,7 +163,10 @@ function feifeiReply(userText){
   setTimeout(()=>{
     typing.remove();
     const parts = split18(reply);
-    parts.forEach((p, i)=> setTimeout(()=>{ addBubble(p, 'feifei'); if (i===parts.length-1) busy=false; }, i*1400));
+    parts.forEach((p, i)=> setTimeout(()=>{
+      addBubble(p, 'feifei');
+      if (i===parts.length-1){ busy=false; scheduleFadeAll(); }
+    }, i*1300));
   }, 900);
 }
 function send(){
@@ -171,7 +185,7 @@ input.addEventListener('input', ()=>{
   counter.textContent = input.value.length + '/50';
   counter.classList.toggle('full', input.value.length >= 50);
 });
-setTimeout(()=> addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'), 600);
+setTimeout(()=>{ addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'); scheduleFadeAll(); }, 600);
 </script>
 </body>
 </html>
