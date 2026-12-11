@@ -6,14 +6,14 @@
 <title>フィフィ AIチャット バブルUI デモ</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { width:100%; height:100%; overflow:hidden; background:#2a1c14; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif; }
+  html,body { width:100%; height:100dvh; overflow:hidden; background:#2a1c14; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif; }
   #scene { position:relative; width:100%; height:100%; }
   #bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  #feifeiWrap { position:absolute; left:50%; bottom:16%; transform:translateX(-50%); width:min(38vw,300px); pointer-events:none; }
+  #feifeiWrap { position:absolute; left:50%; bottom:15%; transform:translateX(-50%); width:min(38vw,280px,44vh); pointer-events:none; }
   #feifei { width:100%; display:block; animation:bob 2.6s ease-in-out infinite; filter:drop-shadow(0 10px 14px rgba(60,30,10,.35)); }
   @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
-  /* bubble stack above Feifei's head */
-  #stack { position:absolute; left:50%; bottom:calc(16% + min(38vw,300px) * 0.92); transform:translateX(-50%);
+  /* bubble stack above Feifei's head: anchored from top so bubbles never clip off-screen */
+  #stack { position:absolute; left:50%; top:5%; transform:translateX(-50%);
            width:min(78vw,520px); display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
   .bubble { position:relative; max-width:100%; padding:8px 14px; border-radius:16px; font-size:16px; line-height:1.45;
             color:#26221e; word-break:break-word; box-shadow:0 3px 8px rgba(50,30,10,.25);
@@ -46,10 +46,10 @@
   #sendBtn { width:46px; height:46px; border:none; border-radius:50%; background:#ffd94d; cursor:pointer;
              display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; }
   #sendBtn:active { transform:scale(.93); }
-  #counter { position:absolute; right:64px; bottom:26px; font-size:11px; color:#8a7a5f; pointer-events:none; }
+  #counter { font-size:11px; color:#8a7a5f; pointer-events:none; flex:none; min-width:30px; text-align:center; }
   #counter.full { color:#c0392b; font-weight:bold; }
-  #hint { position:absolute; top:10px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:13px;
-          background:rgba(40,25,12,.55); padding:6px 14px; border-radius:14px; white-space:nowrap; }
+  #hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:12px; z-index:7;
+          background:rgba(40,25,12,.55); padding:5px 12px; border-radius:14px; white-space:nowrap; }
   /* history panel */
   #histBtn { width:46px; height:46px; border:none; border-radius:50%; background:rgba(255,253,246,.96); cursor:pointer;
              display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; }
@@ -62,13 +62,17 @@
   #histLog { flex:1; overflow-y:auto; padding:6px 14px 14px; display:flex; flex-direction:column; gap:8px; }
   #panelInputSlot { padding:10px 12px 14px; position:relative; }
   #panelInputSlot #inputBar { position:relative; left:auto; bottom:auto; transform:none; width:100%; }
-  #panelInputSlot #stamps { position:absolute; left:12px; right:12px; bottom:70px; transform:none; flex-wrap:wrap; }
-  #panelInputSlot #counter { right:120px; bottom:30px; }
   #micBtn { width:46px; height:46px; border:none; border-radius:50%; background:rgba(255,253,246,.96); cursor:pointer;
             display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; }
   #toast { position:absolute; left:50%; bottom:130px; transform:translateX(-50%); background:rgba(40,25,12,.8); color:#fff8ea;
            font-size:13px; padding:7px 16px; border-radius:14px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:6; white-space:nowrap; }
   #toast.show { opacity:1; }
+  @media (max-height:460px){
+    #feifeiWrap { width:min(30vh,220px); bottom:13%; }
+    .bubble { font-size:14px; padding:6px 11px; }
+    #stack { top:2%; gap:4px; }
+    #hint { display:none; }
+  }
   .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
   .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
   .logRow.player { background:#ffd94d; align-self:flex-end; }
