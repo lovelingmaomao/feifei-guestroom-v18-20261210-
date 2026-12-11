@@ -150,7 +150,7 @@
 const stack = document.getElementById('stack');
 const playerZone = document.getElementById('playerZone');
 const input = document.getElementById('textInput');
-const MAX_VISIBLE = 3; // character speech: max 3 lines, rolling
+const MAX_VISIBLE = 3; // character speech (A版 2026-12-11): max 3 bubbles visible, rolling; each bubble <=3 lines
 let fadeTimer = null;
 function scheduleFadeAll(){
   clearTimeout(fadeTimer);
@@ -185,9 +185,7 @@ function addBubble(text, who){
   clearTimeout(fadeTimer);
   stack.appendChild(b);
   while (stack.children.length > MAX_VISIBLE){
-    const top = stack.firstChild;
-    top.classList.add('fading'); setTimeout(()=>top.remove(), 300);
-    break;
+    stack.removeChild(stack.firstChild); // oldest bubble rolls out as the new one pops in
   }
   return b;
 }
@@ -196,14 +194,17 @@ function perkFeifei(){
   f.classList.remove('perk'); void f.offsetWidth; f.classList.add('perk');
 }
 function splitBubbles(text){
-  // split by sentence; each bubble <= 27 chars (9 chars/line x 3 lines, wraps inside bubble)
-  const sentences = text.match(/[^。！？…]+[。！？…]?/g) || [text];
+  // A版: split by sentence on 。！？ only — 「……」 stays inside its sentence,
+  // so 「もぐもぐ……ちくちくする味だね。」 is one bubble, not 「もぐもぐ…」 + rest.
+  // Each bubble <= 27 chars (9 chars/line x 3 lines, wraps inside bubble).
+  const sentences = text.match(/[^。！？]+[。！？]?/g) || [text];
   const parts = [];
   for (const s of sentences){
     let rest = s;
     while (rest.length > 27){
       let cut = 27;
-      for (let i = 27; i >= 14; i--){ if ('、。！？…'.includes(rest[i-1])){ cut = i; break; } }
+      for (let i = 27; i >= 14; i--){ if (rest[i-1] === '、'){ cut = i; break; } }
+      if (rest[cut] === '…') cut++; // never split a 「……」 pair across bubbles
       parts.push(rest.slice(0, cut)); rest = rest.slice(cut);
     }
     if (rest) parts.push(rest);
@@ -229,17 +230,30 @@ const GENERIC = [
 let gi = 0, busy = false;
 const FULL_LINE = 'おなかいっぱい……。でも、話は聞くよ。ここにいるね。';
 let ringEatCount = 0; // ring eats: satiety +1 for first 3/day (formal version);演出 itself never blocked
+// typed chat replies (demo stand-ins for AI voice): conversational, NO signature lines
+const CHAT_MOODS = [
+  { keys:['疲','つかれ','累','しんどい','だるい'], lines:['今日もおつかれさま。ここでは、ゆっくりしていいよ。','がんばった日だね。お茶でも飲んで、ほっとしよう。'] },
+  { keys:['泣','哭','なみだ','涙'], lines:['つらかったね。ここにいるから、ゆっくりでいいよ。','泣きたい日もあるよね。そばにいるね。'] },
+  { keys:['不安','心配','焦虑','こわい','怖い','しんぱい'], lines:['こわかったね。ここはあったかいお湯の匂いだけだよ。','あしたのことは、今夜はおいておこうね。'] },
+  { keys:['怒','生气','むか','イライラ','いらいら'], lines:['いやなこと、あったんだね。フィフィも一緒にぷんぷんしてるよ。','むかむかする日もあるよね。羽でぱたぱた扇いであげる。'] },
+  { keys:['寂','孤单','さびし','ひとり','一人'], lines:['ひとりの時間、長く感じたね。羽でそっとくるんであげる。','さびしかったね。ここでは、ひとりじゃないよ。'] },
+];
 function feifeiReply(userText, viaRing){
   let reply = null;
-  const mood = MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
-  if (mood && mood.lines[0].startsWith('もぐもぐ')){
-    if (viaRing){
+  if (viaRing){
+    const mood = MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
+    if (mood && mood.lines[0].startsWith('もぐもぐ')){
       ringEatCount++;
       reply = ringEatCount > 3 ? FULL_LINE : mood.lines[Math.floor(Math.random()*mood.lines.length)];
-    } else {
-      reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
+    } else if (mood) reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
+  } else {
+    const cm = CHAT_MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
+    if (cm) reply = cm.lines[Math.floor(Math.random()*cm.lines.length)];
+    else {
+      const mood = MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
+      if (mood) reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
     }
-  } else if (mood) reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
+  }
   if (!reply) reply = GENERIC[gi++ % GENERIC.length];
   logLine(reply, 'feifei');
   const typing = addBubble('', 'feifei');
