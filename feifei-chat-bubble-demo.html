@@ -106,7 +106,7 @@
   <div id="toast"></div>
   <div id="stack"></div>
   <div id="playerZone"></div>
-  <div id="feifeiWrap"><canvas id="feifei"></canvas></div>
+  <div id="feifeiWrap"><img id="feifei" src="kohaku-front.png" alt="コハク"></div>
   <div id="ring">
     <div class="moodBubble" data-text="今日は疲れたよ" style="left:34%;top:30%">つかれた</div>
     <div class="moodBubble" data-text="泣きたい気分なの" style="left:66%;top:30%">なきたい</div>
@@ -131,25 +131,7 @@
   </div>
 </div>
 <script>
-// --- chroma-key the green-screen Feifei photo ---
-(function(){
-  const img = new Image();
-  img.onload = function(){
-    const c = document.getElementById('feifei');
-    const maxW = 600, scale = Math.min(1, maxW / img.naturalWidth);
-    c.width = img.naturalWidth * scale; c.height = img.naturalHeight * scale;
-    const ctx = c.getContext('2d');
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    const d = ctx.getImageData(0,0,c.width,c.height), p = d.data;
-    for (let i=0;i<p.length;i+=4){
-      const r=p[i], g=p[i+1], b=p[i+2];
-      if (g>90 && g>r*1.25 && g>b*1.25){ p[i+3]=0; }
-      else if (g>r && g>b){ const t=(g-Math.max(r,b))/80; p[i+3]=Math.round(255*(1-Math.min(1,t))); }
-    }
-    ctx.putImageData(d,0,0);
-  };
-  img.src = 'feifei-green.jpg';
-})();
+// demo stand-in: Kohaku front view (transparent PNG) until Feifei art lands
 
 const stack = document.getElementById('stack');
 const playerZone = document.getElementById('playerZone');
@@ -333,10 +315,13 @@ moodBubbles.forEach(b=> b.addEventListener('click', ()=>{
   const rect = b.getBoundingClientRect(), sceneRect = scene.getBoundingClientRect();
   const cx = (rect.left + rect.width/2 - sceneRect.left) / sceneRect.width * 100;
   const cy = (rect.top + rect.height/2 - sceneRect.top) / sceneRect.height * 100;
+  const wrapRect = document.getElementById('feifeiWrap').getBoundingClientRect();
+  const mouthX = (wrapRect.left + wrapRect.width*0.5 - sceneRect.left) / sceneRect.width * 100;
+  const mouthY = (wrapRect.top + wrapRect.height*0.34 - sceneRect.top) / sceneRect.height * 100;
   moodBubbles.forEach(o=>{
     if (o === b){
       o.classList.add('fly');
-      o.style.left = '50%'; o.style.top = '37%';
+      o.style.left = mouthX + '%'; o.style.top = mouthY + '%';
       o.style.transform = 'translate(-50%,-50%) scale(.15)';
     } else {
       o.classList.add('drift');
