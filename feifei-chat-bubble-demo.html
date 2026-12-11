@@ -73,6 +73,13 @@
     #stack { top:2%; gap:4px; }
     #hint { display:none; }
   }
+  /* keyboard open: compact layout so character + bubbles stay visible above the keyboard */
+  body.kb-open #feifeiWrap { height:118px; bottom:62px; }
+  body.kb-open #stack { top:2px; gap:3px; }
+  body.kb-open .bubble { font-size:13px; padding:5px 10px; }
+  body.kb-open #inputBar { bottom:8px; }
+  body.kb-open #playerZone { bottom:64px; }
+  body.kb-open #hint { display:none; }
   .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
   .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
   .logRow.player { background:#ffd94d; align-self:flex-end; }
@@ -138,6 +145,7 @@
   function fit(){
     const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     sceneEl.style.height = h + 'px';
+    document.body.classList.toggle('kb-open', h < window.innerHeight * 0.62);
     window.scrollTo(0,0);
   }
   if (window.visualViewport){ visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
