@@ -28,7 +28,7 @@
   .bubble.player.rising { transition:transform 1.1s ease, opacity 1.1s ease; transform:translateY(-46px) scale(.92); opacity:0; }
   #feifei.perk { animation:perk .45s ease; }
   @keyframes perk { 0%{ transform:translateY(0) scale(1);} 40%{ transform:translateY(-10px) scale(1.04);} 100%{ transform:translateY(0) scale(1);} }
-  .bubble.feifei { background:#fffdf4; }
+  .bubble.feifei { background:#fffdf4; max-width:10.8em; text-align:center; word-break:break-all; }
   .bubble.feifei::before { content:""; position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
             border:7px solid transparent; border-top-color:#fffdf4; border-bottom:0; }
   .bubble .paw { position:absolute; top:-8px; left:-6px; width:18px; height:18px; }
@@ -185,16 +185,19 @@ function perkFeifei(){
   const f = document.getElementById('feifei');
   f.classList.remove('perk'); void f.offsetWidth; f.classList.add('perk');
 }
-function split18(text){
-  // each bubble <= 18 chars; prefer cutting at punctuation
-  const parts = []; let cur = '';
-  for (const ch of text){
-    cur += ch;
-    if (cur.length >= 18){ parts.push(cur); cur=''; }
-    else if (cur.length >= 9 && '、。！？…'.includes(ch)){ parts.push(cur); cur=''; }
+function splitBubbles(text){
+  // split by sentence; each bubble <= 27 chars (9 chars/line x 3 lines, wraps inside bubble)
+  const sentences = text.match(/[^。！？…]+[。！？…]?/g) || [text];
+  const parts = [];
+  for (const s of sentences){
+    let rest = s;
+    while (rest.length > 27){
+      let cut = 27;
+      for (let i = 27; i >= 14; i--){ if ('、。！？…'.includes(rest[i-1])){ cut = i; break; } }
+      parts.push(rest.slice(0, cut)); rest = rest.slice(cut);
+    }
+    if (rest) parts.push(rest);
   }
-  if (cur) parts.push(cur);
-  if (parts.length>1 && parts[parts.length-1].length < 5 && parts[parts.length-2].length + parts[parts.length-1].length <= 18){ parts[parts.length-2]+=parts.pop(); }
   return parts;
 }
 const MOODS = [
@@ -223,7 +226,7 @@ function feifeiReply(userText){
   typing.querySelector('span').innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
   setTimeout(()=>{
     typing.remove();
-    const parts = split18(reply);
+    const parts = splitBubbles(reply);
     parts.forEach((p, i)=> setTimeout(()=>{
       addBubble(p, 'feifei');
       if (i===parts.length-1){ busy=false; scheduleFadeAll(); }
