@@ -49,16 +49,50 @@
   #counter.full { color:#c0392b; font-weight:bold; }
   #hint { position:absolute; top:10px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:13px;
           background:rgba(40,25,12,.55); padding:6px 14px; border-radius:14px; white-space:nowrap; }
+  /* history panel */
+  #histBtn { position:absolute; top:10px; left:10px; height:34px; padding:0 14px; border:none; border-radius:17px;
+             background:rgba(255,253,246,.92); color:#5a4310; font-size:14px; cursor:pointer; box-shadow:0 3px 8px rgba(40,20,5,.3); }
+  #histPanel { position:absolute; top:0; left:0; width:min(46vw,340px); height:100%; background:rgba(255,251,240,.97);
+               transform:translateX(-105%); transition:transform .35s ease; display:flex; flex-direction:column;
+               box-shadow:4px 0 16px rgba(40,20,5,.25); z-index:5; }
+  #histPanel.open { transform:translateX(0); }
+  #histHead { padding:14px 16px 8px; font-size:16px; font-weight:bold; color:#4a3a20; display:flex; justify-content:space-between; align-items:center; }
+  #histClose { border:none; background:none; font-size:20px; cursor:pointer; color:#8a7a5f; }
+  #histLog { flex:1; overflow-y:auto; padding:6px 14px 14px; display:flex; flex-direction:column; gap:8px; }
+  .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
+  .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
+  .logRow.player { background:#ffd94d; align-self:flex-end; }
+  .logName { font-size:11px; color:#a08b62; margin:2px 0 0 2px; align-self:flex-start; }
+  /* mood stamps */
+  #stamps { position:absolute; left:50%; bottom:70px; transform:translateX(-50%); display:none; gap:8px; z-index:4; }
+  #stamps.open { display:flex; }
+  .stamp { border:none; border-radius:16px; padding:7px 13px; font-size:14px; background:rgba(255,253,246,.95); color:#5a4310;
+           cursor:pointer; box-shadow:0 3px 8px rgba(40,20,5,.3); }
+  #stampBtn { width:46px; height:46px; border:none; border-radius:50%; background:rgba(255,253,246,.96); cursor:pointer;
+              display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; font-size:20px; }
 </style>
 </head>
 <body>
 <div id="scene">
   <img id="bg" src="chat-bg.jpg" alt="">
   <div id="hint">フィフィに話しかけてね（デモ：返事は定型文）</div>
+  <button id="histBtn">履歴</button>
+  <div id="histPanel">
+    <div id="histHead"><span>聊天记录</span><button id="histClose">×</button></div>
+    <div id="histLog"></div>
+  </div>
   <div id="stack"></div>
   <div id="playerZone"></div>
   <div id="feifeiWrap"><canvas id="feifei"></canvas></div>
+  <div id="stamps">
+    <button class="stamp" data-text="今日は疲れたよ">累</button>
+    <button class="stamp" data-text="泣きたい気分なの">想哭</button>
+    <button class="stamp" data-text="不安で落ち着かないよ">焦虑</button>
+    <button class="stamp" data-text="むかむかしてる">生气</button>
+    <button class="stamp" data-text="さびしいな">孤单</button>
+  </div>
   <div id="inputBar">
+    <button id="stampBtn" aria-label="気持ちスタンプ">☺</button>
     <input id="textInput" type="text" placeholder="フィフィに話しかけてね" autocomplete="off" maxlength="50">
     <span id="counter">0/50</span>
     <button id="sendBtn" aria-label="送信">
@@ -102,7 +136,16 @@ function scheduleFadeAll(){
 function pawSVG(){
   return '<svg class="paw" viewBox="0 0 24 24"><g fill="#e8a2b8"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><circle cx="5" cy="10" r="2.2"/><circle cx="9.3" cy="6.8" r="2.3"/><circle cx="14.7" cy="6.8" r="2.3"/><circle cx="19" cy="10" r="2.2"/></g></svg>';
 }
+function logLine(text, who){
+  const log = document.getElementById('histLog');
+  if (who==='feifei'){
+    const n = document.createElement('div'); n.className='logName'; n.textContent='フィフィ'; log.appendChild(n);
+  }
+  const r = document.createElement('div'); r.className='logRow '+who; r.textContent=text; log.appendChild(r);
+  log.scrollTop = log.scrollHeight;
+}
 function addBubble(text, who){
+  if (text && who==='player') logLine(text, who);
   const b = document.createElement('div');
   b.className = 'bubble ' + who;
   if (who==='feifei') b.innerHTML = pawSVG();
@@ -159,6 +202,7 @@ function feifeiReply(userText){
   let reply = null;
   for (const m of MOODS){ if (m.keys.some(k=>userText.includes(k))){ reply = m.lines[Math.floor(Math.random()*m.lines.length)]; break; } }
   if (!reply) reply = GENERIC[gi++ % GENERIC.length];
+  logLine(reply, 'feifei');
   const typing = addBubble('', 'feifei');
   typing.querySelector('span').innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
   setTimeout(()=>{
@@ -170,14 +214,19 @@ function feifeiReply(userText){
     }, i*1300));
   }, 900);
 }
-function send(){
-  const t = input.value.trim();
+function sendText(t){
   if (!t || busy) return;
   busy = true;
   addBubble(t, 'player');
   perkFeifei();
-  input.value = '';
   feifeiReply(t);
+}
+function send(){
+  const t = input.value.trim();
+  if (!t) return;
+  input.value = '';
+  counter.textContent = '0/50'; counter.classList.remove('full');
+  sendText(t);
 }
 document.getElementById('sendBtn').addEventListener('click', send);
 input.addEventListener('keydown', e=>{ if (e.key==='Enter') send(); });
@@ -186,7 +235,16 @@ input.addEventListener('input', ()=>{
   counter.textContent = input.value.length + '/50';
   counter.classList.toggle('full', input.value.length >= 50);
 });
-setTimeout(()=>{ addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'); scheduleFadeAll(); }, 600);
+const histPanel = document.getElementById('histPanel');
+document.getElementById('histBtn').addEventListener('click', ()=> histPanel.classList.add('open'));
+document.getElementById('histClose').addEventListener('click', ()=> histPanel.classList.remove('open'));
+const stamps = document.getElementById('stamps');
+document.getElementById('stampBtn').addEventListener('click', ()=> stamps.classList.toggle('open'));
+stamps.querySelectorAll('.stamp').forEach(s=> s.addEventListener('click', ()=>{
+  stamps.classList.remove('open');
+  sendText(s.dataset.text);
+}));
+setTimeout(()=>{ logLine('いらっしゃい！今日もいい湯だよ！', 'feifei'); addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'); scheduleFadeAll(); }, 600);
 </script>
 </body>
 </html>
