@@ -72,11 +72,19 @@
   .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
   .logRow.player { background:#ffd94d; align-self:flex-end; }
   .logName { font-size:11px; color:#a08b62; margin:2px 0 0 2px; align-self:flex-start; }
-  /* mood stamps */
-  #stamps { position:absolute; left:50%; bottom:70px; transform:translateX(-50%); display:none; gap:8px; z-index:4; }
-  #stamps.open { display:flex; }
-  .stamp { border:none; border-radius:16px; padding:7px 13px; font-size:14px; background:rgba(255,253,246,.95); color:#5a4310;
-           cursor:pointer; box-shadow:0 3px 8px rgba(40,20,5,.3); }
+  /* mood ring */
+  #ring { position:absolute; inset:0; display:none; z-index:4; }
+  #ring.open { display:block; }
+  .moodBubble { position:absolute; transform:translate(-50%,-50%); padding:9px 15px; border-radius:18px; cursor:pointer;
+                background:rgba(216,222,235,.95); color:#3c4457; font-size:15px; box-shadow:0 4px 10px rgba(30,35,55,.3);
+                animation:bob 2.2s ease-in-out infinite; white-space:nowrap; }
+  .moodBubble::after { content:''; position:absolute; left:50%; bottom:-5px; width:10px; height:10px; background:inherit;
+                       transform:translateX(-50%) rotate(45deg); border-radius:2px; }
+  @keyframes bob { 0%,100%{ margin-top:0 } 50%{ margin-top:-7px } }
+  .moodBubble.fly { transition:all .8s cubic-bezier(.4,.1,.3,1); animation:none; background:#ffe9a8; color:#5a4310; z-index:6; }
+  .moodBubble.drift { transition:all .7s ease-out; animation:none; opacity:0; }
+  #ringHint { position:absolute; left:50%; bottom:96px; transform:translateX(-50%); color:#fff8ea; font-size:13px;
+              background:rgba(40,25,12,.55); padding:6px 14px; border-radius:14px; white-space:nowrap; }
   #stampBtn { width:46px; height:46px; border:none; border-radius:50%; background:rgba(255,253,246,.96); cursor:pointer;
               display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; font-size:20px; }
 </style>
@@ -94,12 +102,13 @@
   <div id="stack"></div>
   <div id="playerZone"></div>
   <div id="feifeiWrap"><canvas id="feifei"></canvas></div>
-  <div id="stamps">
-    <button class="stamp" data-text="今日は疲れたよ">累</button>
-    <button class="stamp" data-text="泣きたい気分なの">想哭</button>
-    <button class="stamp" data-text="不安で落ち着かないよ">焦虑</button>
-    <button class="stamp" data-text="むかむかしてる">生气</button>
-    <button class="stamp" data-text="さびしいな">孤单</button>
+  <div id="ring">
+    <div class="moodBubble" data-text="今日は疲れたよ" style="left:34%;top:30%">つかれた</div>
+    <div class="moodBubble" data-text="泣きたい気分なの" style="left:66%;top:30%">なきたい</div>
+    <div class="moodBubble" data-text="不安で落ち着かないよ" style="left:27%;top:52%">ふあん</div>
+    <div class="moodBubble" data-text="むかむかしてる" style="left:73%;top:52%">むかむか</div>
+    <div class="moodBubble" data-text="さびしいな" style="left:50%;top:16%">さびしい</div>
+    <div id="ringHint">いまの気持ちをひとつ選んでね</div>
   </div>
   <div id="inputBar">
     <button id="histBtn" aria-label="聊天记录">
@@ -233,10 +242,10 @@ function feifeiReply(userText){
     }, i*1300));
   }, 900);
 }
-function sendText(t){
+function sendText(t, skipBubble){
   if (!t || busy) return;
   busy = true;
-  addBubble(t, 'player');
+  if (skipBubble) logLine(t, 'player'); else addBubble(t, 'player');
   perkFeifei();
   feifeiReply(t);
 }
@@ -259,13 +268,11 @@ const inputBar = document.getElementById('inputBar');
 const panelSlot = document.getElementById('panelInputSlot');
 const scene = document.getElementById('scene');
 function openPanel(){
-  panelSlot.appendChild(stamps);
   panelSlot.appendChild(inputBar);
   histPanel.classList.add('open');
   const log = document.getElementById('histLog'); log.scrollTop = log.scrollHeight;
 }
 function closePanel(){
-  scene.appendChild(stamps);
   scene.appendChild(inputBar);
   histPanel.classList.remove('open');
 }
@@ -278,11 +285,37 @@ function showToast(msg){
   clearTimeout(toastTimer); toastTimer = setTimeout(()=> toast.classList.remove('show'), 1800);
 }
 document.getElementById('micBtn').addEventListener('click', ()=> showToast('语音输入是正式版的事，演示先打字'));
-const stamps = document.getElementById('stamps');
-document.getElementById('stampBtn').addEventListener('click', ()=> stamps.classList.toggle('open'));
-stamps.querySelectorAll('.stamp').forEach(s=> s.addEventListener('click', ()=>{
-  stamps.classList.remove('open');
-  sendText(s.dataset.text);
+const ring = document.getElementById('ring');
+const moodBubbles = [...ring.querySelectorAll('.moodBubble')];
+let ringBusy = false;
+function resetRing(){
+  moodBubbles.forEach(b=>{ b.classList.remove('fly','drift'); b.style.transform='translate(-50%,-50%)'; b.style.opacity=''; });
+  ring.classList.remove('open'); ringBusy = false;
+}
+document.getElementById('stampBtn').addEventListener('click', ()=>{
+  if (ringBusy) return;
+  ring.classList.toggle('open');
+});
+ring.addEventListener('click', e=>{ if (e.target === ring && !ringBusy) ring.classList.remove('open'); });
+moodBubbles.forEach(b=> b.addEventListener('click', ()=>{
+  if (ringBusy || busy) return;
+  ringBusy = true;
+  const rect = b.getBoundingClientRect(), sceneRect = scene.getBoundingClientRect();
+  const cx = (rect.left + rect.width/2 - sceneRect.left) / sceneRect.width * 100;
+  const cy = (rect.top + rect.height/2 - sceneRect.top) / sceneRect.height * 100;
+  moodBubbles.forEach(o=>{
+    if (o === b){
+      o.classList.add('fly');
+      o.style.left = '50%'; o.style.top = '37%';
+      o.style.transform = 'translate(-50%,-50%) scale(.15)';
+    } else {
+      o.classList.add('drift');
+      const dx = (parseFloat(o.style.left) - 50) * .5, dy = (parseFloat(o.style.top) - 40) * .5;
+      o.style.left = (parseFloat(o.style.left) + dx) + '%';
+      o.style.top = (parseFloat(o.style.top) + dy - 6) + '%';
+    }
+  });
+  setTimeout(()=>{ const t = b.dataset.text; resetRing(); sendText(t, true); }, 900);
 }));
 setTimeout(()=>{ logLine('いらっしゃい！今日もいい湯だよ！', 'feifei'); addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'); scheduleFadeAll(); }, 600);
 </script>
