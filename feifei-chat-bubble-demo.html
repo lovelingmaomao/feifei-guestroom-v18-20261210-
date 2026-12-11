@@ -168,7 +168,7 @@ document.getElementById('sendBtn').addEventListener('click', send);
 input.addEventListener('keydown', e=>{ if (e.key==='Enter') send(); });
 const counter = document.getElementById('counter');
 input.addEventListener('input', ()=>{
-  counter.textContent = input.value.length + '/50.;
+  counter.textContent = input.value.length + '/50';
   counter.classList.toggle('full', input.value.length >= 50);
 });
 setTimeout(()=> addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'), 600);
