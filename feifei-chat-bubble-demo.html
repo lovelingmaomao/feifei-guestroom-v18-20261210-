@@ -228,7 +228,7 @@ const GENERIC = [
   'なるほどね。お茶でも飲みながら聞くよ。',
   '……ここにいるね。',
   'えへへ、今日もいい日になりそうだよ。',
-  '何も言わなくていいよ。いやな気持ちは、わたしが食べちゃうから。',
+  'ゆっくりしていってね。お湯、あったかいよ。',
 ];
 let gi = 0, busy = false;
 const FULL_LINE = 'おなかいっぱい……。でも、話は聞くよ。ここにいるね。';
@@ -240,6 +240,7 @@ const CHAT_MOODS = [
   { keys:['不安','心配','焦虑','こわい','怖い','しんぱい'], lines:['こわかったね。ここはあったかいお湯の匂いだけだよ。','あしたのことは、今夜はおいておこうね。'] },
   { keys:['怒','生气','むか','イライラ','いらいら'], lines:['いやなこと、あったんだね。フィフィも一緒にぷんぷんしてるよ。','むかむかする日もあるよね。羽でぱたぱた扇いであげる。'] },
   { keys:['寂','孤单','さびし','ひとり','一人'], lines:['ひとりの時間、長く感じたね。羽でそっとくるんであげる。','さびしかったね。ここでは、ひとりじゃないよ。'] },
+  { keys:['うれしい','开心','嬉しい','たのしい','楽しい','やった'], lines:['わあ、いいことあったんだね！フィフィもぴかぴかしちゃうよ。','うれしい気持ち、聞かせてくれてありがとう。'] },
 ];
 function feifeiReply(userText, viaRing){
   let reply = null;
@@ -252,10 +253,7 @@ function feifeiReply(userText, viaRing){
   } else {
     const cm = CHAT_MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
     if (cm) reply = cm.lines[Math.floor(Math.random()*cm.lines.length)];
-    else {
-      const mood = MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
-      if (mood) reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
-    }
+    // typed chat never falls back to ring signature lines (もぐもぐ) — those belong to the ring ritual only
   }
   if (!reply) reply = GENERIC[gi++ % GENERIC.length];
   logLine(reply, 'feifei');
@@ -275,7 +273,7 @@ function sendText(t, skipBubble){
   busy = true;
   if (skipBubble) logLine(t, 'player'); else addBubble(t, 'player');
   perkFeifei();
-  // typed mood = conversation only (verbal もぐもぐ reply); the fly-to-mouth演出 belongs to the ring ritual
+  // typed chat = conversation only (normal voice reply, no signature lines); the fly-to-mouth演出 belongs to the ring ritual
   feifeiReply(t, skipBubble);
 }
 function send(){
@@ -334,7 +332,7 @@ moodBubbles.forEach(b=> b.addEventListener('click', ()=>{
   const cy = (rect.top + rect.height/2 - sceneRect.top) / sceneRect.height * 100;
   const wrapRect = document.getElementById('feifeiWrap').getBoundingClientRect();
   const mouthX = (wrapRect.left + wrapRect.width*0.5 - sceneRect.left) / sceneRect.width * 100;
-  const mouthY = (wrapRect.top + wrapRect.height*0.34 - sceneRect.top) / sceneRect.height * 100;
+  const mouthY = (wrapRect.top + wrapRect.height*0.44 - sceneRect.top) / sceneRect.height * 100; // Kohaku stand-in: mouth sits ~44% down the front image
   moodBubbles.forEach(o=>{
     if (o === b){
       o.classList.add('fly');
