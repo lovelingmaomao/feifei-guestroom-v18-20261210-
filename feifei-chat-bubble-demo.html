@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>フィフィ AIチャット バブルUI デモ</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#2a1c14; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif; }
+  #scene { position:relative; width:100%; height:100%; }
+  #bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  #feifeiWrap { position:absolute; left:50%; bottom:16%; transform:translateX(-50%); width:min(38vw,300px); pointer-events:none; }
+  #feifei { width:100%; display:block; animation:bob 2.6s ease-in-out infinite; filter:drop-shadow(0 10px 14px rgba(60,30,10,.35)); }
+  @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
+  /* bubble stack above Feifei's head */
+  #stack { position:absolute; left:50%; bottom:calc(16% + min(38vw,300px) * 0.92); transform:translateX(-50%);
+           width:min(78vw,520px); display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
+  .bubble { position:relative; max-width:100%; padding:8px 14px; border-radius:16px; font-size:16px; line-height:1.45;
+            color:#26221e; word-break:break-word; box-shadow:0 3px 8px rgba(50,30,10,.25);
+            animation:pop .28s cubic-bezier(.34,1.56,.64,1) both; transition:opacity .6s ease, transform .6s ease; }
+  .bubble.player { background:#ffd94d; align-self:center; }
+  .bubble.feifei { background:#fffdf4; }
+  .bubble.feifei::before { content:""; position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
+            border:7px solid transparent; border-top-color:#fffdf4; border-bottom:0; }
+  .bubble .paw { position:absolute; top:-8px; left:-6px; width:18px; height:18px; }
+  .bubble.fading { opacity:0; transform:translateY(-10px) scale(.96); }
+  @keyframes pop { from{ transform:scale(.6) translateY(10px); opacity:0;} to{ transform:scale(1) translateY(0); opacity:1;} }
+  .dots span { display:inline-block; width:7px; height:7px; margin:0 2px; border-radius:50%; background:#b9a888; animation:blink 1s infinite; }
+  .dots span:nth-child(2){ animation-delay:.18s;} .dots span:nth-child(3){ animation-delay:.36s;}
+  @keyframes blink { 0%,80%,100%{ opacity:.25; transform:translateY(0);} 40%{ opacity:1; transform:translateY(-3px);} }
+  /* input bar */
+  #inputBar { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:min(92vw,640px);
+              display:flex; align-items:center; gap:8px; }
+  #textInput { flex:1; height:46px; border:none; outline:none; border-radius:23px; padding:0 18px;
+               font-size:16px; background:rgba(255,253,246,.96); color:#26221e; box-shadow:0 4px 12px rgba(40,20,5,.3); }
+  #sendBtn { width:46px; height:46px; border:none; border-radius:50%; background:#ffd94d; cursor:pointer;
+             display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; }
+  #sendBtn:active { transform:scale(.93); }
+  #hint { position:absolute; top:10px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:13px;
+          background:rgba(40,25,12,.55); padding:6px 14px; border-radius:14px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="scene">
+  <img id="bg" src="chat-bg.jpg" alt="">
+  <div id="hint">フィフィに話しかけてね（デモ：返事は定型文）</div>
+  <div id="stack"></div>
+  <div id="feifeiWrap"><canvas id="feifei"></canvas></div>
+  <div id="inputBar">
+    <input id="textInput" type="text" placeholder="フィフィに話しかけてね" autocomplete="off">
+    <button id="sendBtn" aria-label="送信">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11.5L21 3L13.5 21L10.8 13.8L3 11.5Z" fill="#5a4310"/></svg>
+    </button>
+  </div>
+</div>
+<script>
+// --- chroma-key the green-screen Feifei photo ---
+(function(){
+  const img = new Image();
+  img.onload = function(){
+    const c = document.getElementById('feifei');
+    const maxW = 600, scale = Math.min(1, maxW / img.naturalWidth);
+    c.width = img.naturalWidth * scale; c.height = img.naturalHeight * scale;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0,0,c.width,c.height), p = d.data;
+    for (let i=0;i<p.length;i+=4){
+      const r=p[i], g=p[i+1], b=p[i+2];
+      if (g>90 && g>r*1.25 && g>b*1.25){ p[i+3]=0; }
+      else if (g>r && g>b){ const t=(g-Math.max(r,b))/80; p[i+3]=Math.round(255*(1-Math.min(1,t))); }
+    }
+    ctx.putImageData(d,0,0);
+  };
+  img.src = 'feifei-green.jpg';
+})();
+
+const stack = document.getElementById('stack');
+const input = document.getElementById('textInput');
+const MAX_VISIBLE = 4, LIFE_MS = 9000;
+
+function pawSVG(){
+  return '<svg class="paw" viewBox="0 0 24 24"><g fill="#e8a2b8"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><circle cx="5" cy="10" r="2.2"/><circle cx="9.3" cy="6.8" r="2.3"/><circle cx="14.7" cy="6.8" r="2.3"/><circle cx="19" cy="10" r="2.2"/></g></svg>';
+}
+function addBubble(text, who){
+  const b = document.createElement('div');
+  b.className = 'bubble ' + who;
+  if (who==='feifei') b.innerHTML = pawSVG();
+  const s = document.createElement('span'); s.textContent = text; b.appendChild(s);
+  stack.appendChild(b);
+  while (stack.children.length > MAX_VISIBLE) stack.removeChild(stack.firstChild);
+  setTimeout(()=>{ b.classList.add('fading'); setTimeout(()=>b.remove(), 650); }, LIFE_MS);
+  return b;
+}
+function split18(text){
+  const parts = []; let cur = '';
+  for (const ch of text){
+    cur += ch;
+    if (cur.length >= 18 && '、。！？…'.includes(ch)){ parts.push(cur); cur=''; }
+  }
+  if (cur) parts.push(cur);
+  // merge tiny tail
+  if (parts.length>1 && parts[parts.length-1].length < 5){ parts[parts.length-2]+=parts.pop(); }
+  return parts;
+}
+const MOODS = [
+  { keys:['疲','つかれ','累','しんどい','だるい'], lines:['もぐもぐ……ずっしり重たいね。ここまで運んできたの、えらかったよ。','もぐもぐ、ぬるいお茶みたいな味なの。力が入らなくても、そのままでだいじょうぶだよ。'] },
+  { keys:['泣','哭','なみだ','涙'], lines:['もぐもぐ……しょっぱい味がするね。泣きたいなら泣いてもいいし、泣かなくてもいいんだよ。','もぐもぐ、ふにゃっと柔らかい味だよ。つらかったね。ここでは、ゆっくりでいいからね。'] },
+  { keys:['不安','心配','焦虑','こわい','怖い','しんぱい'], lines:['もぐもぐ……ちくちくする味だね。こわかったよね。ここはあったかいお湯の匂いしかしないよ。','もぐもぐ、しゅわしゅわ炭酸みたいな味なの。あしたのことは、今夜はおいておこうね。'] },
+  { keys:['怒','生气','むか','イライラ','いらいら'], lines:['もぐもぐ……わっ、ぴりぴりしてる！顔があついね、羽でぱたぱた扇いであげるよ。','もぐもぐ……かたい味だね。いやなこと、あったんだね。フィフィも一緒にぷんぷんしてるよ。'] },
+  { keys:['寂','孤单','さびし','ひとり','一人'], lines:['もぐもぐ……ひんやりしてるね。ひとりでいる時間、長く感じたね。羽でそっとくるんであげるよ。','もぐもぐ……ほろ苦いね。さびしかったね。羽でとんとん、背中をなでてあげるよ。'] },
+  { keys:['うれしい','开心','嬉しい','たのしい','楽しい','やった'], lines:['わあ、いいことあったんだね！フィフィもぴかぴかしちゃうよ。','もぐもぐ、甘い味がするね。うれしい気持ち、分け合うと増えるんだよ。'] },
+];
+const GENERIC = [
+  'うんうん、それでそれで？',
+  'へえ〜、フィフィも聞きたいな。',
+  'なるほどね。お茶でも飲みながら聞くよ。',
+  '……ここにいるね。',
+  'えへへ、今日もいい日になりそうだよ。',
+  '何も言わなくていいよ。いやな気持ちは、わたしが食べちゃうから。',
+];
+let gi = 0, busy = false;
+function feifeiReply(userText){
+  let reply = null;
+  for (const m of MOODS){ if (m.keys.some(k=>userText.includes(k))){ reply = m.lines[Math.floor(Math.random()*m.lines.length)]; break; } }
+  if (!reply) reply = GENERIC[gi++ % GENERIC.length];
+  const typing = addBubble('', 'feifei');
+  typing.querySelector('span').innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+  setTimeout(()=>{
+    typing.remove();
+    const parts = split18(reply);
+    parts.forEach((p, i)=> setTimeout(()=>{ addBubble(p, 'feifei'); if (i===parts.length-1) busy=false; }, i*1400));
+  }, 900);
+}
+function send(){
+  const t = input.value.trim();
+  if (!t || busy) return;
+  busy = true;
+  addBubble(t, 'player');
+  input.value = '';
+  feifeiReply(t);
+}
+document.getElementById('sendBtn').addEventListener('click', send);
+input.addEventListener('keydown', e=>{ if (e.key==='Enter') send(); });
+setTimeout(()=> addBubble('いらっしゃい！今日もいい湯だよ！', 'feifei'), 600);
+</script>
+</body>
+</html>
