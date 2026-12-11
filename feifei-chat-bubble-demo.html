@@ -228,13 +228,17 @@ const GENERIC = [
 ];
 let gi = 0, busy = false;
 const FULL_LINE = 'おなかいっぱい……。でも、話は聞くよ。ここにいるね。';
-let eatCount = 0; const EAT_MAX = 3; // demo: full eat演出 max 3/day (shared by ring + typed mood), resets next business day
-function feifeiReply(userText){
+let ringEatCount = 0; // ring eats: satiety +1 for first 3/day (formal version);演出 itself never blocked
+function feifeiReply(userText, viaRing){
   let reply = null;
   const mood = MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
   if (mood && mood.lines[0].startsWith('もぐもぐ')){
-    if (eatCount < EAT_MAX){ eatCount++; reply = mood.lines[Math.floor(Math.random()*mood.lines.length)]; }
-    else reply = FULL_LINE;
+    if (viaRing){
+      ringEatCount++;
+      reply = ringEatCount > 3 ? FULL_LINE : mood.lines[Math.floor(Math.random()*mood.lines.length)];
+    } else {
+      reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
+    }
   } else if (mood) reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
   if (!reply) reply = GENERIC[gi++ % GENERIC.length];
   logLine(reply, 'feifei');
@@ -254,16 +258,8 @@ function sendText(t, skipBubble){
   busy = true;
   if (skipBubble) logLine(t, 'player'); else addBubble(t, 'player');
   perkFeifei();
-  const mood = MOODS.find(m=> m.keys.some(k=>t.includes(k)));
-  const willEat = mood && mood.lines[0].startsWith('もぐもぐ') && eatCount < EAT_MAX;
-  if (willEat && !skipBubble){
-    const bubbles = playerZone.querySelectorAll('.bubble');
-    const last = bubbles[bubbles.length-1];
-    setTimeout(()=>{ if (last) last.classList.add('eaten'); }, 500);
-    setTimeout(()=> feifeiReply(t), 1400);
-  } else {
-    feifeiReply(t);
-  }
+  // typed mood = conversation only (verbal もぐもぐ reply); the fly-to-mouth演出 belongs to the ring ritual
+  feifeiReply(t, skipBubble);
 }
 function send(){
   const t = input.value.trim();
