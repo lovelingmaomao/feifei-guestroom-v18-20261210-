@@ -311,8 +311,7 @@ function closeChat(){
 }
 document.getElementById('histBtn').addEventListener('click', openChat);
 document.getElementById('chatClose').addEventListener('click', closeChat);
-input.addEventListener('focus', ()=>{ if (!chatPage.classList.contains('open')) document.body.classList.add('typing'); });
-input.addEventListener('blur', ()=> document.body.classList.remove('typing'));
+input.addEventListener('focus', ()=>{ if (!chatPage.classList.contains('open')) openChat(); });
 const toast = document.getElementById('toast');
 let toastTimer = null;
 function showToast(msg){
