@@ -50,8 +50,8 @@
   #hint { position:absolute; top:10px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:13px;
           background:rgba(40,25,12,.55); padding:6px 14px; border-radius:14px; white-space:nowrap; }
   /* history panel */
-  #histBtn { position:absolute; top:10px; left:10px; height:34px; padding:0 14px; border:none; border-radius:17px;
-             background:rgba(255,253,246,.92); color:#5a4310; font-size:14px; cursor:pointer; box-shadow:0 3px 8px rgba(40,20,5,.3); }
+  #histBtn { width:46px; height:46px; border:none; border-radius:50%; background:rgba(255,253,246,.96); cursor:pointer;
+             display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; }
   #histPanel { position:absolute; top:0; left:0; width:min(46vw,340px); height:100%; background:rgba(255,251,240,.97);
                transform:translateX(-105%); transition:transform .35s ease; display:flex; flex-direction:column;
                box-shadow:4px 0 16px rgba(40,20,5,.25); z-index:5; }
@@ -59,6 +59,15 @@
   #histHead { padding:14px 16px 8px; font-size:16px; font-weight:bold; color:#4a3a20; display:flex; justify-content:space-between; align-items:center; }
   #histClose { border:none; background:none; font-size:20px; cursor:pointer; color:#8a7a5f; }
   #histLog { flex:1; overflow-y:auto; padding:6px 14px 14px; display:flex; flex-direction:column; gap:8px; }
+  #panelInputSlot { padding:10px 12px 14px; position:relative; }
+  #panelInputSlot #inputBar { position:relative; left:auto; bottom:auto; transform:none; width:100%; }
+  #panelInputSlot #stamps { position:absolute; left:12px; right:12px; bottom:70px; transform:none; flex-wrap:wrap; }
+  #panelInputSlot #counter { right:120px; bottom:30px; }
+  #micBtn { width:46px; height:46px; border:none; border-radius:50%; background:rgba(255,253,246,.96); cursor:pointer;
+            display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(40,20,5,.3); flex:none; }
+  #toast { position:absolute; left:50%; bottom:130px; transform:translateX(-50%); background:rgba(40,25,12,.8); color:#fff8ea;
+           font-size:13px; padding:7px 16px; border-radius:14px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:6; white-space:nowrap; }
+  #toast.show { opacity:1; }
   .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
   .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
   .logRow.player { background:#ffd94d; align-self:flex-end; }
@@ -76,11 +85,12 @@
 <div id="scene">
   <img id="bg" src="chat-bg.jpg" alt="">
   <div id="hint">フィフィに話しかけてね（デモ：返事は定型文）</div>
-  <button id="histBtn">履歴</button>
   <div id="histPanel">
     <div id="histHead"><span>聊天记录</span><button id="histClose">×</button></div>
     <div id="histLog"></div>
+    <div id="panelInputSlot"></div>
   </div>
+  <div id="toast"></div>
   <div id="stack"></div>
   <div id="playerZone"></div>
   <div id="feifeiWrap"><canvas id="feifei"></canvas></div>
@@ -92,9 +102,15 @@
     <button class="stamp" data-text="さびしいな">孤单</button>
   </div>
   <div id="inputBar">
-    <button id="stampBtn" aria-label="気持ちスタンプ">☺</button>
+    <button id="histBtn" aria-label="聊天记录">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3.5V5Z" fill="#8a7a5f"/><circle cx="17.5" cy="17.5" r="4.5" fill="#fffdf6" stroke="#8a7a5f" stroke-width="1.6"/><path d="M17.5 15v2.6l1.8 1.2" stroke="#8a7a5f" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+    <button id="micBtn" aria-label="语音输入">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="11" rx="3" fill="#8a7a5f"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="#8a7a5f" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
     <input id="textInput" type="text" placeholder="フィフィに話しかけてね" autocomplete="off" maxlength="50">
     <span id="counter">0/50</span>
+    <button id="stampBtn" aria-label="気持ちスタンプ">☺</button>
     <button id="sendBtn" aria-label="送信">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11.5L21 3L13.5 21L10.8 13.8L3 11.5Z" fill="#5a4310"/></svg>
     </button>
@@ -236,8 +252,29 @@ input.addEventListener('input', ()=>{
   counter.classList.toggle('full', input.value.length >= 50);
 });
 const histPanel = document.getElementById('histPanel');
-document.getElementById('histBtn').addEventListener('click', ()=> histPanel.classList.add('open'));
-document.getElementById('histClose').addEventListener('click', ()=> histPanel.classList.remove('open'));
+const inputBar = document.getElementById('inputBar');
+const panelSlot = document.getElementById('panelInputSlot');
+const scene = document.getElementById('scene');
+function openPanel(){
+  panelSlot.appendChild(stamps);
+  panelSlot.appendChild(inputBar);
+  histPanel.classList.add('open');
+  const log = document.getElementById('histLog'); log.scrollTop = log.scrollHeight;
+}
+function closePanel(){
+  scene.appendChild(stamps);
+  scene.appendChild(inputBar);
+  histPanel.classList.remove('open');
+}
+document.getElementById('histBtn').addEventListener('click', openPanel);
+document.getElementById('histClose').addEventListener('click', closePanel);
+const toast = document.getElementById('toast');
+let toastTimer = null;
+function showToast(msg){
+  toast.textContent = msg; toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=> toast.classList.remove('show'), 1800);
+}
+document.getElementById('micBtn').addEventListener('click', ()=> showToast('语音输入是正式版的事，演示先打字'));
 const stamps = document.getElementById('stamps');
 document.getElementById('stampBtn').addEventListener('click', ()=> stamps.classList.toggle('open'));
 stamps.querySelectorAll('.stamp').forEach(s=> s.addEventListener('click', ()=>{
