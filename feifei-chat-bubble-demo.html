@@ -25,6 +25,7 @@
   .bubble.player::before { content:""; position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
             border:7px solid transparent; border-top-color:#ffd94d; border-bottom:0; }
   @keyframes popUp { from{ transform:scale(.6) translateY(16px); opacity:0;} to{ transform:scale(1) translateY(0); opacity:1;} }
+  .bubble.player.eaten { transition:transform .85s cubic-bezier(.4,.1,.3,1), opacity .85s; transform:translateY(-34vh) scale(.15); opacity:0; }
   .bubble.player.rising { transition:transform 1.1s ease, opacity 1.1s ease; transform:translateY(-46px) scale(.92); opacity:0; }
   #feifei.perk { animation:perk .45s ease; }
   @keyframes perk { 0%{ transform:translateY(0) scale(1);} 40%{ transform:translateY(-10px) scale(1.04);} 100%{ transform:translateY(0) scale(1);} }
@@ -226,9 +227,15 @@ const GENERIC = [
   '何も言わなくていいよ。いやな気持ちは、わたしが食べちゃうから。',
 ];
 let gi = 0, busy = false;
+const FULL_LINE = 'おなかいっぱい……。でも、話は聞くよ。ここにいるね。';
+let eatCount = 0; const EAT_MAX = 3; // demo: full eat演出 max 3/day (shared by ring + typed mood), resets next business day
 function feifeiReply(userText){
   let reply = null;
-  for (const m of MOODS){ if (m.keys.some(k=>userText.includes(k))){ reply = m.lines[Math.floor(Math.random()*m.lines.length)]; break; } }
+  const mood = MOODS.find(m=> m.keys.some(k=>userText.includes(k)));
+  if (mood && mood.lines[0].startsWith('もぐもぐ')){
+    if (eatCount < EAT_MAX){ eatCount++; reply = mood.lines[Math.floor(Math.random()*mood.lines.length)]; }
+    else reply = FULL_LINE;
+  } else if (mood) reply = mood.lines[Math.floor(Math.random()*mood.lines.length)];
   if (!reply) reply = GENERIC[gi++ % GENERIC.length];
   logLine(reply, 'feifei');
   const typing = addBubble('', 'feifei');
@@ -247,7 +254,16 @@ function sendText(t, skipBubble){
   busy = true;
   if (skipBubble) logLine(t, 'player'); else addBubble(t, 'player');
   perkFeifei();
-  feifeiReply(t);
+  const mood = MOODS.find(m=> m.keys.some(k=>t.includes(k)));
+  const willEat = mood && mood.lines[0].startsWith('もぐもぐ') && eatCount < EAT_MAX;
+  if (willEat && !skipBubble){
+    const bubbles = playerZone.querySelectorAll('.bubble');
+    const last = bubbles[bubbles.length-1];
+    setTimeout(()=>{ if (last) last.classList.add('eaten'); }, 500);
+    setTimeout(()=> feifeiReply(t), 1400);
+  } else {
+    feifeiReply(t);
+  }
 }
 function send(){
   const t = input.value.trim();
