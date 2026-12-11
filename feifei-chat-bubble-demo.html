@@ -71,13 +71,14 @@
     #stack { top:2%; gap:4px; }
     #hint { display:none; }
   }
-  /* keyboard open: compact layout so character + bubbles stay visible above the keyboard */
-  body.kb-open #feifeiWrap { height:118px; bottom:62px; }
-  body.kb-open #stack { top:2px; gap:3px; }
-  body.kb-open .bubble { font-size:13px; padding:5px 10px; }
-  body.kb-open #inputBar { bottom:8px; }
-  body.kb-open #playerZone { bottom:64px; }
-  body.kb-open #hint { display:none; }
+  /* typing mode: background turns white, character + bubbles stay in place above the keyboard */
+  body.typing #bg { opacity:0; }
+  #bg { transition:opacity .35s ease; }
+  #scene { background:#fdf6e9; }
+  body.typing #feifeiWrap { height:92px; bottom:60px; left:auto; right:14px; transform:none; }
+  body.typing #stack { left:12px; transform:none; align-items:flex-start; top:4px; width:64vw; }
+  body.typing #playerZone { left:12px; transform:none; align-items:flex-start; bottom:62px; width:64vw; }
+  body.typing #hint { display:none; }
   .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
   .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
   .logRow.player { background:#ffd94d; align-self:flex-end; }
@@ -283,7 +284,7 @@ function send(){
   if (!t) return;
   input.value = '';
   counter.textContent = '0/50'; counter.classList.remove('full');
-  closeChat();
+  if (chatPage.classList.contains('open')) closeChat();
   sendText(t);
 }
 document.getElementById('sendBtn').addEventListener('click', send);
@@ -310,7 +311,8 @@ function closeChat(){
 }
 document.getElementById('histBtn').addEventListener('click', openChat);
 document.getElementById('chatClose').addEventListener('click', closeChat);
-input.addEventListener('focus', ()=>{ if (!chatPage.classList.contains('open')) openChat(); });
+input.addEventListener('focus', ()=>{ if (!chatPage.classList.contains('open')) document.body.classList.add('typing'); });
+input.addEventListener('blur', ()=> document.body.classList.remove('typing'));
 const toast = document.getElementById('toast');
 let toastTimer = null;
 function showToast(msg){
