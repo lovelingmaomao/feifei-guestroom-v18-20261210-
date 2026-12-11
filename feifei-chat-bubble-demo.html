@@ -285,7 +285,7 @@ function send(){
   input.value = '';
   counter.textContent = '0/50'; counter.classList.remove('full');
   if (chatPage.classList.contains('open')) closeChat();
-  sendText(t);
+  setTimeout(()=> sendText(t), 380); // let the viewport restore after keyboard closes so bubbles don't clip
 }
 document.getElementById('sendBtn').addEventListener('click', send);
 input.addEventListener('keydown', e=>{ if (e.key==='Enter') send(); });
